@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class MysqlTicketDaoTest {
 
     @Test
-    void findsTicketsWithActiveStatuses() {
+    void findsUndoneTicketsAndIncludesDeskNumber() {
         JdbcOperations jdbcOperations = mock(JdbcOperations.class);
         var expected = List.<Ticket>of();
         when(jdbcOperations.query(anyString(), ArgumentMatchers.<RowMapper<Ticket>>any()))
@@ -30,6 +30,8 @@ class MysqlTicketDaoTest {
         assertEquals(expected, result);
         var query = ArgumentCaptor.forClass(String.class);
         verify(jdbcOperations).query(query.capture(), ArgumentMatchers.<RowMapper<Ticket>>any());
-        assertTrue(query.getValue().contains("status IN ('WAITING', 'CALLED', 'SERVING')"));
+        assertTrue(query.getValue().contains("t.done = FALSE"));
+        assertTrue(query.getValue().contains("d.desk_number AS desk_number"));
+        assertTrue(query.getValue().contains("LEFT JOIN desks d ON t.desk_id = d.id"));
     }
 }

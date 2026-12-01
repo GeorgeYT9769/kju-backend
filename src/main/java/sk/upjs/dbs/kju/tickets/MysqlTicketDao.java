@@ -16,9 +16,11 @@ import java.util.List;
 public class MysqlTicketDao implements TicketDao {
 
     private static final String COLUMNS = """
-            id, branch_id, service_id, desk_id, queue_date, session_period, ticket_number,
-            status, priority, created_at, called_at, completed_at
+            t.id, t.branch_id, t.service_id, t.desk_id, d.desk_number AS desk_number,
+            t.queue_date, t.session_period, t.ticket_number, t.done, t.created_at
             """;
+
+    private static final String FROM = "FROM tickets t LEFT JOIN desks d ON t.desk_id = d.id";
 
     private final JdbcOperations jdbcOperations;
 
@@ -30,7 +32,7 @@ public class MysqlTicketDao implements TicketDao {
 
     @Override
     public Ticket findById(long id) throws NotFoundException {
-        var query = "SELECT " + COLUMNS + " FROM tickets WHERE id = ?";
+        var query = "SELECT " + COLUMNS + " " + FROM + " WHERE t.id = ?";
         try {
             return jdbcOperations.queryForObject(query, rowMapper, id);
         } catch (EmptyResultDataAccessException e) {
@@ -42,10 +44,10 @@ public class MysqlTicketDao implements TicketDao {
     public List<Ticket> findActive() {
         var query = """
                 SELECT %s
-                FROM tickets
-                WHERE status IN ('WAITING', 'CALLED', 'SERVING')
-                ORDER BY priority DESC, created_at
-                """.formatted(COLUMNS);
+                %s
+                WHERE t.done = FALSE
+                ORDER BY t.created_at
+                """.formatted(COLUMNS, FROM);
         try {
             return jdbcOperations.query(query, rowMapper);
         } catch (DataAccessException e) {
@@ -56,13 +58,11 @@ public class MysqlTicketDao implements TicketDao {
     @Override
     public List<Ticket> findByQueue(long branchId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod) {
         var query = """
-                SELECT id, branch_id, service_id, desk_id, queue_date, session_period, ticket_number,
-                       status, priority, created_at, called_at, completed_at
-                FROM tickets
-                WHERE branch_id = ? AND queue_date = ? AND session_period = ?
-                  AND status IN ('WAITING', 'CALLED', 'SERVING')
-                ORDER BY priority DESC, created_at
-                """;
+                SELECT %s
+                %s
+                WHERE t.branch_id = ? AND t.queue_date = ? AND t.session_period = ? AND t.done = FALSE
+                ORDER BY t.created_at
+                """.formatted(COLUMNS, FROM);
         try {
             return jdbcOperations.query(query, rowMapper, branchId, Date.valueOf(queueDate), sessionPeriod.name());
         } catch (DataAccessException e) {
@@ -72,7 +72,8 @@ public class MysqlTicketDao implements TicketDao {
 
     @Override
     public List<Ticket> findByDeskId(long deskId) {
-        var query = "SELECT " + COLUMNS + " FROM tickets WHERE desk_id = ? ORDER BY created_at DESC";
+        var query = "SELECT " + COLUMNS + " " + FROM
+                + " WHERE t.desk_id = ? AND t.done = FALSE ORDER BY t.created_at DESC";
         try {
             return jdbcOperations.query(query, rowMapper, deskId);
         } catch (DataAccessException e) {
@@ -108,10 +109,10 @@ public class MysqlTicketDao implements TicketDao {
 
     @Override
     public Ticket create(long branchId, int serviceId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod,
-                         int ticketNumber, Ticket.Priority priority) throws NotFoundException {
+                         int ticketNumber) throws NotFoundException {
         var query = """
-                INSERT INTO tickets (branch_id, service_id, queue_date, session_period, ticket_number, priority)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO tickets (branch_id, service_id, queue_date, session_period, ticket_number)
+                VALUES (?, ?, ?, ?, ?)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         try {
@@ -122,7 +123,6 @@ public class MysqlTicketDao implements TicketDao {
                 statement.setDate(3, Date.valueOf(queueDate));
                 statement.setString(4, sessionPeriod.name());
                 statement.setInt(5, ticketNumber);
-                statement.setString(6, priority.name());
                 return statement;
             }, keyHolder);
             if (keyHolder.getKey() == null) {
@@ -135,31 +135,18 @@ public class MysqlTicketDao implements TicketDao {
     }
 
     @Override
-    public void callTicket(long id, long deskId) throws NotFoundException {
+    public boolean assignDesk(long id, long deskId) {
         var query = """
                 UPDATE tickets
-                SET desk_id = ?, status = 'CALLED', called_at = CURRENT_TIMESTAMP
-                WHERE id = ?
+                SET desk_id = ?
+                WHERE id = ? AND done = FALSE AND desk_id IS NULL
                 """;
-        if (jdbcOperations.update(query, deskId, id) == 0) {
-            findById(id);
-        }
+        return jdbcOperations.update(query, deskId, id) > 0;
     }
 
     @Override
-    public void updateStatus(long id, Ticket.Status status) throws NotFoundException {
-        var query = """
-                UPDATE tickets
-                SET status = ?,
-                    called_at = CASE WHEN ? = 'CALLED' AND called_at IS NULL
-                                     THEN CURRENT_TIMESTAMP ELSE called_at END,
-                    completed_at = CASE WHEN ? IN ('COMPLETED', 'NO_SHOW', 'CANCELLED')
-                                        AND completed_at IS NULL
-                                        THEN CURRENT_TIMESTAMP ELSE completed_at END
-                WHERE id = ?
-                """;
-        var value = status.name();
-        if (jdbcOperations.update(query, value, value, value, id) == 0) {
+    public void setDone(long id, boolean done) throws NotFoundException {
+        if (jdbcOperations.update("UPDATE tickets SET done = ? WHERE id = ?", done, id) == 0) {
             findById(id);
         }
     }

@@ -50,13 +50,9 @@ CREATE TABLE tickets (
     -- 3. Backend-generated display number (resets to 1 at midnight and noon)
                          ticket_number SMALLINT UNSIGNED NOT NULL,
 
-                         status ENUM('WAITING', 'CALLED', 'SERVING', 'COMPLETED', 'NO_SHOW', 'CANCELLED')
-                             NOT NULL DEFAULT 'WAITING',
-                         priority ENUM('NORMAL', 'PRIORITY') NOT NULL DEFAULT 'NORMAL',
+                         done BOOLEAN NOT NULL DEFAULT FALSE,
 
                          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                         called_at TIMESTAMP NULL,
-                         completed_at TIMESTAMP NULL,
 
                          FOREIGN KEY (branch_id) REFERENCES branches(id),
                          FOREIGN KEY (service_id) REFERENCES services(id),
@@ -64,5 +60,5 @@ CREATE TABLE tickets (
 
     -- Prevents duplicate numbers within the same AM or PM window
                          UNIQUE KEY unique_session_ticket (branch_id, service_id, queue_date, session_period, ticket_number),
-                         INDEX idx_active_queue (branch_id, queue_date, session_period, status, priority, created_at)
+                         INDEX idx_active_queue (branch_id, queue_date, session_period, done, created_at)
 );

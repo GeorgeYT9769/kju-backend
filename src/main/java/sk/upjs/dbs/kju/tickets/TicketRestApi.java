@@ -48,17 +48,6 @@ public class TicketRestApi {
         return ticketDao.findByDeskId(deskId);
     }
 
-    @GetMapping({
-            "/tickets/branch/{branchId}/{serviceId}/date/{queueDate}/session/{sessionPeriod}/next",
-            "/tickets/branch/{branchId}/service/{serviceId}/date/{queueDate}/session/{sessionPeriod}/next"
-    })
-    public int getNextTicket(@PathVariable long branchId,
-                             @PathVariable int serviceId,
-                             @PathVariable LocalDate queueDate,
-                             @PathVariable Ticket.SessionPeriod sessionPeriod) {
-        return ticketDao.findNextTicketNumber(branchId, serviceId, queueDate, sessionPeriod);
-    }
-
     @PostMapping("/tickets")
     public Ticket createTicket(@RequestBody CreateTicketRequest request) throws BadRequestException, NotFoundException {
         if (request == null) {
@@ -73,50 +62,51 @@ public class TicketRestApi {
         int ticketNumber = ticketDao.findNextTicketNumber(
                 request.branchId(), request.serviceId(), request.queueDate(), request.sessionPeriod()
         );
-        Ticket.Priority priority = request.priority() == null ? Ticket.Priority.NORMAL : request.priority();
         return ticketDao.create(
                 request.branchId(), request.serviceId(), request.queueDate(), request.sessionPeriod(),
-                ticketNumber, priority
+                ticketNumber
         );
     }
 
-    @PostMapping("/tickets/{id}/call")
-    public Ticket callTicket(@PathVariable long id,
-                             @RequestBody CallTicketRequest request) throws BadRequestException, NotFoundException {
+    @PostMapping("/tickets/{id}/accept")
+    public Ticket acceptTicket(@PathVariable long id,
+                               @RequestBody AcceptTicketRequest request) throws BadRequestException, NotFoundException {
         if (request == null) {
             throw new BadRequestException("Request body is required");
         }
         if (request.deskId() <= 0) {
             throw new BadRequestException("deskId must be positive");
         }
-        ticketDao.callTicket(id, request.deskId());
+        if (!ticketDao.assignDesk(id, request.deskId())) {
+            ticketDao.findById(id);
+            throw new BadRequestException("Ticket is already done or assigned to a desk");
+        }
         return ticketDao.findById(id);
     }
 
-    @PatchMapping("/tickets/{id}/status")
-    public Ticket updateStatus(@PathVariable long id,
-                               @RequestBody UpdateTicketStatusRequest request) throws BadRequestException, NotFoundException {
+    @PatchMapping("/tickets/{id}/done")
+    public Ticket updateDone(@PathVariable long id,
+                             @RequestBody UpdateTicketDoneRequest request) throws BadRequestException, NotFoundException {
         if (request == null) {
             throw new BadRequestException("Request body is required");
         }
-        if (request.status() == null) {
-            throw new BadRequestException("status is required");
+        if (request.done() == null) {
+            throw new BadRequestException("done is required");
         }
-        ticketDao.updateStatus(id, request.status());
+        ticketDao.setDone(id, request.done());
         return ticketDao.findById(id);
     }
 
     public record CreateTicketRequest(long branchId,
                                       int serviceId,
                                       LocalDate queueDate,
-                                      Ticket.SessionPeriod sessionPeriod,
-                                      Ticket.Priority priority) {
+                                      Ticket.SessionPeriod sessionPeriod) {
     }
 
-    public record CallTicketRequest(long deskId) {
+    public record AcceptTicketRequest(long deskId) {
     }
 
-    public record UpdateTicketStatusRequest(Ticket.Status status) {
+    public record UpdateTicketDoneRequest(Boolean done) {
     }
 
 }

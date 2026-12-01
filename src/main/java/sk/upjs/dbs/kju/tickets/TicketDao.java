@@ -17,9 +17,9 @@ public interface TicketDao {
     int findNextTicketNumber(long branchId, int serviceId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod);
 
     Ticket create(long branchId, int serviceId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod,
-                  int ticketNumber, Ticket.Priority priority) throws NotFoundException;
+                  int ticketNumber) throws NotFoundException;
 
-    void callTicket(long id, long deskId) throws NotFoundException;
+    boolean assignDesk(long id, long deskId);
 
-    void updateStatus(long id, Ticket.Status status) throws NotFoundException;
+    void setDone(long id, boolean done) throws NotFoundException;
 }
