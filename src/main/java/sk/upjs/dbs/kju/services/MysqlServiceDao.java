@@ -59,7 +59,7 @@ public class MysqlServiceDao implements ServiceDao {
                 WHERE prefix = ?
                 """;
         try {
-            return jdbcOperations.queryForObject(query, rowMapper, prefix);
+            return jdbcOperations.queryForObject(query, rowMapper, prefix.toString());
         } catch (Exception e) {
             throw new NotFoundException("Service with prefix " + prefix + " not found");
         }
@@ -67,7 +67,11 @@ public class MysqlServiceDao implements ServiceDao {
 
     @Override
     public Service create(String name, Character prefix) throws NotFoundException {
-        jdbcOperations.update("INSERT INTO services (name, prefix, is_active) VALUES (?, ?, TRUE)", name, prefix);
+        jdbcOperations.update(
+                "INSERT INTO services (name, prefix, is_active) VALUES (?, ?, TRUE)",
+                name,
+                prefix.toString()
+        );
         return findByPrefix(prefix);
     }
 }

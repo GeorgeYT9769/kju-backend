@@ -92,7 +92,7 @@ public class MysqlTicketDao implements TicketDao {
         try {
             queueConfig = jdbcOperations.queryForObject(queueQuery,
                     (rs, rowNum) -> new QueueConfig(rs.getLong("branch_id"), rs.getInt("service_id")),
-                    servicePrefix, branchCode);
+                    Character.toString(servicePrefix), branchCode);
         } catch (EmptyResultDataAccessException e) {
             throw new NotFoundException("Active branch or service not found");
         }

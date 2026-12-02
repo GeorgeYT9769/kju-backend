@@ -143,6 +143,12 @@ class MysqlTicketDaoTest {
 
         assertEquals(expected, dao.create("CTR", 'P', queueDate, Ticket.SessionPeriod.AM));
 
+        var queryArguments = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcOperations, times(2)).queryForObject(
+                anyString(), ArgumentMatchers.<RowMapper<Object>>any(), queryArguments.capture());
+        assertEquals("P", queryArguments.getAllValues().get(0)[0]);
+        assertEquals("CTR", queryArguments.getAllValues().get(0)[1]);
+
         var counterSql = ArgumentCaptor.forClass(String.class);
         verify(connection, times(2)).prepareStatement(counterSql.capture());
         assertTrue(counterSql.getAllValues().get(0).contains("LAST_INSERT_ID(last_ticket_number + 1)"));
