@@ -24,6 +24,7 @@ On Windows, run `mvnw.cmd spring-boot:run` instead. The Compose service exposes 
 | `GET` | `/branches` | List branches |
 | `GET` | `/branches/{name}` | Find a branch by name |
 | `GET` | `/branches/code/{code}` | Find a branch by code |
+| `POST` | `/branches` | Create a branch with `{"name":"Central","code":"CTR"}`; optional `isActive` defaults to `true` |
 
 ### Services
 
@@ -32,6 +33,8 @@ On Windows, run `mvnw.cmd spring-boot:run` instead. The Compose service exposes 
 | `GET` | `/services/{id}` | Find a service by ID |
 | `GET` | `/services/name/{name}` | Find a service by name |
 | `GET` | `/services/prefix/{prefix}` | Find a service by one-character prefix |
+| `GET` | `/services` | List active service types |
+| `POST` | `/services` | Create an active service type with `{"name":"Packages","prefix":"P"}` |
 
 ### Desks and desk services
 
@@ -52,25 +55,26 @@ On Windows, run `mvnw.cmd spring-boot:run` instead. The Compose service exposes 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/tickets` | Create a ticket; requires `branchId`, `serviceId`, `queueDate` (`YYYY-MM-DD`), and `sessionPeriod` (`AM` or `PM`) |
-| `GET` | `/tickets/active` | List all tickets not marked done |
-| `GET` | `/tickets/{id}` | Get a ticket by ID |
-| `GET` | `/tickets/branch/{branchId}/date/{queueDate}/session/{sessionPeriod}` | List not-done tickets for a branch and session |
-| `GET` | `/tickets/desk/{deskId}` | List not-done tickets assigned to a desk |
-| `POST` | `/tickets/{id}/accept` | Assign an unassigned ticket to a desk; body: `{"deskId":1}` |
-| `PATCH` | `/tickets/{id}/done` | Set the done flag; body: `{"done":true}` |
+| `POST` | `/tickets` | Create a ticket with `{"branchCode":"CTR","servicePrefix":"P"}`; date and AM/PM session are assigned by the server |
+| `GET` | `/tickets/active` | List all tickets not marked done across branches |
+| `GET` | `/branches/{branchCode}/tickets/active` | List waiting and called tickets for a branch (board view) |
+| `GET` | `/branches/{branchCode}/tickets/waiting` | List uncalled tickets for workers |
+| `GET` | `/branches/{branchCode}/tickets/{ticketNumber}` | Get a ticket using its public number |
+| `GET` | `/branches/{branchCode}/desks/{deskNumber}/tickets` | List not-done tickets assigned to a desk |
+| `POST` | `/branches/{branchCode}/tickets/{ticketNumber}/call` | Call a waiting ticket at a desk; body: `{"deskNumber":1}` |
+| `PATCH` | `/branches/{branchCode}/tickets/{ticketNumber}/done` | Mark a called ticket done; body: `{"done":true}` |
 
 Example ticket creation:
 
 ```json
 {
-  "branchId": 1,
-  "serviceId": 2,
-  "queueDate": "2026-12-01",
-  "sessionPeriod": "AM"
+  "branchCode": "CTR",
+  "servicePrefix": "P"
 }
 ```
 
-Ticket responses include `ticketNumber`, `deskId`, and `deskNumber` (null until assigned), as well as `done` and the queue identifiers. Ticket numbers are scoped to a branch, service, date, and session. Marking a ticket `done: true` removes it from active listings; set it to `false` to reopen it.
+Ticket numbers are generated atomically and increase uniquely within each branch. Responses include a display label such as `P001`, branch and service names, the public `ticketNumber`, `deskNumber` (null until called), `calledAt`, and `done`; internal ticket and desk IDs are not returned. Waiting and called tickets remain on the branch active board until `done` is true. A desk must belong to the same branch and be assigned to that service through the desk-service API before it can call that ticket. The server stores the queue date and AM/PM session for each ticket using the `Europe/Bratislava` timezone. Set `done` to `false` to reopen a completed ticket.
+
+For an existing database, back it up and run `ticket_queue_migration.sql` once before restarting the updated API. The migration assigns unique public numbers to existing tickets within each branch; ensure service prefixes are unique before applying it.
 
 Invalid requests return `400`, missing records return `404`, and database constraint violations return `409`.

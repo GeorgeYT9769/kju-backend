@@ -6,16 +6,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record Ticket(
-        Long id,
-        Long branchId,
-        Integer serviceId,
-        Long deskId,
+        String branchCode,
+        String branchName,
+        String serviceName,
+        Character servicePrefix,
+        long ticketNumber,
+        String displayNumber,
         Integer deskNumber,
         LocalDate queueDate,
         SessionPeriod sessionPeriod,
-        Integer ticketNumber,
+        boolean called,
         boolean done,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime calledAt
 ) {
     public enum SessionPeriod {
         AM,
@@ -23,21 +26,26 @@ public record Ticket(
     }
 
     public static Ticket fromResultSet(ResultSet rs) throws SQLException {
-        long deskId = rs.getLong("desk_id");
-        Long nullableDeskId = rs.wasNull() ? null : deskId;
         int deskNumber = rs.getInt("desk_number");
         Integer nullableDeskNumber = rs.wasNull() ? null : deskNumber;
+        var servicePrefix = rs.getString("service_prefix").charAt(0);
+        var ticketNumber = rs.getLong("ticket_number");
+        var calledAtTimestamp = rs.getTimestamp("called_at");
+        LocalDateTime calledAt = calledAtTimestamp == null ? null : calledAtTimestamp.toLocalDateTime();
         return new Ticket(
-                rs.getLong("id"),
-                rs.getLong("branch_id"),
-                rs.getInt("service_id"),
-                nullableDeskId,
+                rs.getString("branch_code"),
+                rs.getString("branch_name"),
+                rs.getString("service_name"),
+                servicePrefix,
+                ticketNumber,
+                "%s%03d".formatted(servicePrefix, ticketNumber),
                 nullableDeskNumber,
                 rs.getDate("queue_date").toLocalDate(),
                 SessionPeriod.valueOf(rs.getString("session_period")),
-                rs.getInt("ticket_number"),
+                calledAt != null,
                 rs.getBoolean("done"),
-                rs.getTimestamp("created_at").toLocalDateTime()
+                rs.getTimestamp("created_at").toLocalDateTime(),
+                calledAt
         );
     }
 }

@@ -11,4 +11,6 @@ public interface BranchDao {
     Branch findByCode(String code) throws NotFoundException;
 
     List<Branch> findAll();
+
+    Branch createBranch(Branch branch);
 }

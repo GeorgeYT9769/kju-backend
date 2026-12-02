@@ -6,20 +6,20 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface TicketDao {
-    Ticket findById(long id) throws NotFoundException;
+    Ticket findByTicketNumber(String branchCode, long ticketNumber) throws NotFoundException;
 
     List<Ticket> findActive();
 
-    List<Ticket> findByQueue(long branchId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod);
+    List<Ticket> findActiveByBranch(String branchCode);
 
-    List<Ticket> findByDeskId(long deskId);
+    List<Ticket> findWaitingByBranch(String branchCode);
 
-    int findNextTicketNumber(long branchId, int serviceId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod);
+    List<Ticket> findByDesk(String branchCode, int deskNumber);
 
-    Ticket create(long branchId, int serviceId, LocalDate queueDate, Ticket.SessionPeriod sessionPeriod,
-                  int ticketNumber) throws NotFoundException;
+    Ticket create(String branchCode, char servicePrefix, LocalDate queueDate,
+                  Ticket.SessionPeriod sessionPeriod) throws NotFoundException;
 
-    boolean assignDesk(long id, long deskId);
+    boolean callTicket(String branchCode, long ticketNumber, int deskNumber);
 
-    void setDone(long id, boolean done) throws NotFoundException;
+    boolean setDone(String branchCode, long ticketNumber, boolean done);
 }

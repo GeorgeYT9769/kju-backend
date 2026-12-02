@@ -54,4 +54,21 @@ public class MysqlBranchDao implements BranchDao {
                \s""";
         return jdbcOperations.query(query, rowMapper);
     }
+
+    @Override
+    public Branch createBranch(Branch branch) {
+        var insert = """
+                INSERT INTO branches (name, code, is_active)
+                VALUES (?, ?, ?)
+                """;
+        jdbcOperations.update(insert, branch.name(), branch.code(),
+                branch.isActive() == null || branch.isActive());
+
+        var query = """
+                SELECT id AS branch_id, name, code, is_active AS active, created_at
+                 FROM branches
+                 WHERE code = ?
+                """;
+        return jdbcOperations.queryForObject(query, rowMapper, branch.code());
+    }
 }

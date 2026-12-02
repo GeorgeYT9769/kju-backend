@@ -2,8 +2,9 @@ package sk.upjs.dbs.kju.services;
 
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.RowMapper;
-import sk.upjs.dbs.kju.branches.Branch;
 import sk.upjs.dbs.kju.exceptions.NotFoundException;
+
+import java.util.List;
 
 public class MysqlServiceDao implements ServiceDao {
 
@@ -14,6 +15,12 @@ public class MysqlServiceDao implements ServiceDao {
 
     public MysqlServiceDao(JdbcOperations jdbcOperations) {
         this.jdbcOperations = jdbcOperations;
+    }
+
+    @Override
+    public List<Service> findAllActive() {
+        var query = "SELECT id, name, prefix, is_active FROM services WHERE is_active = TRUE ORDER BY name";
+        return jdbcOperations.query(query, rowMapper);
     }
 
     @Override
@@ -56,5 +63,11 @@ public class MysqlServiceDao implements ServiceDao {
         } catch (Exception e) {
             throw new NotFoundException("Service with prefix " + prefix + " not found");
         }
+    }
+
+    @Override
+    public Service create(String name, Character prefix) throws NotFoundException {
+        jdbcOperations.update("INSERT INTO services (name, prefix, is_active) VALUES (?, ?, TRUE)", name, prefix);
+        return findByPrefix(prefix);
     }
 }

@@ -17,33 +17,38 @@ import static org.mockito.Mockito.when;
 class TicketTest {
 
     @Test
-    void mapsNullableColumnsAndEnumsFromDatabase() throws SQLException {
+    void mapsPublicTicketFieldsAndNullableDeskAndCallTime() throws SQLException {
         ResultSet resultSet = mock(ResultSet.class);
         var queueDate = LocalDate.of(2026, 11, 30);
         var createdAt = LocalDateTime.of(2026, 11, 30, 9, 15);
-        when(resultSet.getLong("desk_id")).thenReturn(0L);
+        var calledAt = LocalDateTime.of(2026, 11, 30, 9, 20);
         when(resultSet.wasNull()).thenReturn(true);
         when(resultSet.getInt("desk_number")).thenReturn(0);
         when(resultSet.getBoolean("done")).thenReturn(false);
-        when(resultSet.getLong("id")).thenReturn(120L);
-        when(resultSet.getLong("branch_id")).thenReturn(4L);
-        when(resultSet.getInt("service_id")).thenReturn(2);
+        when(resultSet.getString("branch_code")).thenReturn("CTR");
+        when(resultSet.getString("branch_name")).thenReturn("Central");
+        when(resultSet.getString("service_name")).thenReturn("Packages");
+        when(resultSet.getString("service_prefix")).thenReturn("P");
         when(resultSet.getDate("queue_date")).thenReturn(Date.valueOf(queueDate));
         when(resultSet.getString("session_period")).thenReturn("AM");
-        when(resultSet.getInt("ticket_number")).thenReturn(8);
+        when(resultSet.getLong("ticket_number")).thenReturn(8L);
         when(resultSet.getTimestamp("created_at")).thenReturn(Timestamp.valueOf(createdAt));
+        when(resultSet.getTimestamp("called_at")).thenReturn(Timestamp.valueOf(calledAt));
 
         var ticket = Ticket.fromResultSet(resultSet);
 
-        assertEquals(120L, ticket.id());
-        assertEquals(4L, ticket.branchId());
-        assertEquals(2, ticket.serviceId());
-        assertNull(ticket.deskId());
+        assertEquals("CTR", ticket.branchCode());
+        assertEquals("Central", ticket.branchName());
+        assertEquals("Packages", ticket.serviceName());
+        assertEquals('P', ticket.servicePrefix());
+        assertEquals("P008", ticket.displayNumber());
         assertNull(ticket.deskNumber());
         assertEquals(queueDate, ticket.queueDate());
         assertEquals(Ticket.SessionPeriod.AM, ticket.sessionPeriod());
-        assertEquals(8, ticket.ticketNumber());
+        assertEquals(8L, ticket.ticketNumber());
+        assertEquals(true, ticket.called());
         assertEquals(false, ticket.done());
         assertEquals(createdAt, ticket.createdAt());
+        assertEquals(calledAt, ticket.calledAt());
     }
 }

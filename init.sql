@@ -1,8 +1,10 @@
+
 -- 1. Post Office Branches
 CREATE TABLE branches (
                           id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                           name VARCHAR(100) NOT NULL,
                           code VARCHAR(20) NOT NULL UNIQUE, -- e.g., 'PO-08001'
+                          last_ticket_number BIGINT UNSIGNED NOT NULL DEFAULT 0,
                           is_active BOOLEAN NOT NULL DEFAULT TRUE,
                           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -12,7 +14,8 @@ CREATE TABLE services (
                           id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                           name VARCHAR(50) NOT NULL,         -- e.g., 'Send Letter', 'Receive Package'
                           prefix CHAR(1) NOT NULL,           -- e.g., 'L' for Letters (L001), 'P' for Packages (P001)
-                          is_active BOOLEAN NOT NULL DEFAULT TRUE
+                          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                          UNIQUE KEY unique_service_prefix (prefix)
 );
 
 -- 3. Desks / Counters inside a branch
@@ -43,22 +46,21 @@ CREATE TABLE tickets (
                          service_id TINYINT UNSIGNED NOT NULL,
                          desk_id INT UNSIGNED NULL,
 
-    -- 2. Reset boundary tracking (e.g., '2026-11-27' + 'AM' or 'PM')
                          queue_date DATE NOT NULL,
                          session_period ENUM('AM', 'PM') NOT NULL,
 
-    -- 3. Backend-generated display number (resets to 1 at midnight and noon)
-                         ticket_number SMALLINT UNSIGNED NOT NULL,
+    -- Public number is unique and increasing within a branch; service prefix is shown alongside it.
+                         ticket_number BIGINT UNSIGNED NOT NULL,
 
                          done BOOLEAN NOT NULL DEFAULT FALSE,
 
                          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                         called_at TIMESTAMP NULL DEFAULT NULL,
 
                          FOREIGN KEY (branch_id) REFERENCES branches(id),
                          FOREIGN KEY (service_id) REFERENCES services(id),
                          FOREIGN KEY (desk_id) REFERENCES desks(id) ON DELETE SET NULL,
 
-    -- Prevents duplicate numbers within the same AM or PM window
-                         UNIQUE KEY unique_session_ticket (branch_id, service_id, queue_date, session_period, ticket_number),
-                         INDEX idx_active_queue (branch_id, queue_date, session_period, done, created_at)
+                         UNIQUE KEY unique_branch_ticket (branch_id, ticket_number),
+                         INDEX idx_active_queue (branch_id, done, called_at, created_at)
 );
