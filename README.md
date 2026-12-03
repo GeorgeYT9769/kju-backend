@@ -6,6 +6,8 @@ A Spring Boot REST API for branches, services, desks, and a simple ticket queue.
 
 Requirements: Java 25, Docker, and Docker Compose.
 
+Before starting the API, set a private `API_PASSWORD` environment variable. In PowerShell, use `$env:API_PASSWORD = "replace-with-a-long-random-password"`; in bash or zsh, use `export API_PASSWORD="replace-with-a-long-random-password"`. The API will not start if this variable is missing.
+
 Start MySQL and the API:
 
 ```shell
@@ -16,6 +18,20 @@ docker compose up -d mysql
 On Windows, run `mvnw.cmd spring-boot:run` instead. The Compose service exposes MySQL on port `3307`; `init.sql` creates the schema when MySQL initializes a new database. Run tests with `./mvnw test` (Windows: `mvnw.cmd test`).
 
 ## API
+
+For the complete endpoint catalog, JSON structures, response codes, and frontend integration notes, see [AI_README.md](AI_README.md).
+
+### Authentication
+
+Every API request must include the `X-API-Password` header with the same value as the server's `API_PASSWORD` environment variable. Requests without the correct password receive `401 Unauthorized`. Use HTTPS whenever the API is reachable over a network, and do not commit the password.
+
+PowerShell example:
+
+```powershell
+curl.exe -H "X-API-Password: $env:API_PASSWORD" http://localhost:8080/branches
+```
+
+Do not put a shared password in a public frontend bundle; browser users can inspect it. Use this shared password only for trusted clients, or put a server-side proxy/user authentication in front of a public frontend.
 
 ### Branches
 

@@ -1,6 +1,7 @@
 """Create sample data and smoke-test every documented Kju API endpoint.
 
 Run with: python smoke_test_api.py --base-url http://localhost:8080
+Set the API_PASSWORD environment variable to the same password as the API.
 
 The API has no delete endpoints for branches, services, or tickets. This script
 therefore leaves a uniquely named branch, service, and completed ticket; it
@@ -9,6 +10,7 @@ removes the desk and desk-service assignment it creates.
 
 import argparse
 import json
+import os
 import string
 import sys
 import urllib.error
@@ -18,13 +20,19 @@ import uuid
 
 
 class ApiClient:
-    def __init__(self, base_url, timeout):
+    def __init__(self, base_url, timeout, password):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        if not password:
+            raise ValueError("Set the API_PASSWORD environment variable before running this test")
+        self.password = password
 
     def request(self, method, path, body=None, expected_status=(200,)):
         data = None
-        headers = {"Accept": "application/json"}
+        headers = {
+            "Accept": "application/json",
+            "X-API-Password": self.password,
+        }
         if body is not None:
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
@@ -240,7 +248,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        run_smoke_test(ApiClient(args.base_url, args.timeout))
+        run_smoke_test(ApiClient(args.base_url, args.timeout, os.environ.get("API_PASSWORD")))
     except (RuntimeError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
         print(f"\nSMOKE TEST FAILED: {error}", file=sys.stderr)
         return 1
