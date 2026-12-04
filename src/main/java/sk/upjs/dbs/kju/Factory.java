@@ -34,18 +34,27 @@ public enum Factory {
                 .ignoreIfMissing()
                 .load();
 
-        String dbUrl = System.getProperty("DB_URL", dotenv.get("DB_URL"));
-        if (dbUrl == null && dotenv.get("MYSQLHOST") != null) {
-            dbUrl = String.format(
-                    "jdbc:mysql://%s:%s/%s",
-                    dotenv.get("MYSQLHOST"),
-                    dotenv.get("MYSQLPORT", "3306"),
-                    dotenv.get("MYSQLDATABASE")
-            );
+        String dbUrl = getEnv(dotenv, "DB_URL");
+        if (dbUrl == null) {
+            String host = getEnv(dotenv, "MYSQLHOST");
+            String port = getEnv(dotenv, "MYSQLPORT");
+            String db   = getEnv(dotenv, "MYSQLDATABASE");
+            if (host != null && db != null) {
+                dbUrl = "jdbc:mysql://" + host + ":" + (port != null ? port : "3306") + "/" + db;
+            }
         }
 
-        String dbUser = System.getProperty("DB_USER", dotenv.get("DB_USER", dotenv.get("MYSQLUSER")));
-        String dbPassword = System.getProperty("DB_PASSWORD", dotenv.get("DB_PASSWORD", dotenv.get("MYSQLPASSWORD")));
+        String dbUser = getEnv(dotenv, "DB_USER");
+        if (dbUser == null) dbUser = getEnv(dotenv, "MYSQLUSER");
+
+        String dbPassword = getEnv(dotenv, "DB_PASSWORD");
+        if (dbPassword == null) dbPassword = getEnv(dotenv, "MYSQLPASSWORD");
+
+        System.out.println("Connecting to DB URL: " + dbUrl + " as user: " + dbUser);
+
+        if (dbUrl == null || dbUrl.isBlank()) {
+            throw new IllegalStateException("DB_URL and MYSQLHOST are both null! Variables are not reaching the Java container.");
+        }
 
         var dataSource = new MysqlDataSource();
         dataSource.setUrl(dbUrl);
@@ -54,6 +63,11 @@ public enum Factory {
 
         this.jdbcOperations = new JdbcTemplate(dataSource);
         return this.jdbcOperations;
+    }
+
+    private String getEnv(Dotenv dotenv, String key) {
+        String val = System.getenv(key);
+        return (val != null && !val.isBlank()) ? val : dotenv.get(key);
     }
 
     public BranchDao getBranchDao() {
