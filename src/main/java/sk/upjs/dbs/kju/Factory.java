@@ -15,7 +15,7 @@ import sk.upjs.dbs.kju.tickets.MysqlTicketDao;
 import sk.upjs.dbs.kju.tickets.TicketDao;
 import io.github.cdimascio.dotenv.Dotenv;
 
-public enum Factory {
+public enum Factory { //updated factory
     INSTANCE;
 
     private BranchDao branchDao;
