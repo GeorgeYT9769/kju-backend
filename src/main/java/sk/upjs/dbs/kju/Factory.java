@@ -26,14 +26,31 @@ public enum Factory {
     private JdbcOperations jdbcOperations;
 
     public JdbcOperations getJdbcOperations() {
-        Dotenv dotenv = Dotenv.load();
         if (this.jdbcOperations != null) {
             return this.jdbcOperations;
         }
+
+        Dotenv dotenv = Dotenv.configure()
+                .ignoreIfMissing()
+                .load();
+
+        String dbUrl = System.getProperty("DB_URL", dotenv.get("DB_URL"));
+        if (dbUrl == null && dotenv.get("MYSQLHOST") != null) {
+            dbUrl = String.format(
+                    "jdbc:mysql://%s:%s/%s",
+                    dotenv.get("MYSQLHOST"),
+                    dotenv.get("MYSQLPORT", "3306"),
+                    dotenv.get("MYSQLDATABASE")
+            );
+        }
+
+        String dbUser = System.getProperty("DB_USER", dotenv.get("DB_USER", dotenv.get("MYSQLUSER")));
+        String dbPassword = System.getProperty("DB_PASSWORD", dotenv.get("DB_PASSWORD", dotenv.get("MYSQLPASSWORD")));
+
         var dataSource = new MysqlDataSource();
-        dataSource.setUrl(System.getProperty("DB_URL", dotenv.get("DB_URL")));
-        dataSource.setUser(System.getProperty("DB_USER", dotenv.get("DB_USER")));
-        dataSource.setPassword(System.getProperty("DB_PASSWORD", dotenv.get("DB_PASSWORD")));
+        dataSource.setUrl(dbUrl);
+        dataSource.setUser(dbUser);
+        dataSource.setPassword(dbPassword);
 
         this.jdbcOperations = new JdbcTemplate(dataSource);
         return this.jdbcOperations;
